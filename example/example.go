@@ -33,7 +33,9 @@ var (
 )
 
 func main() {
-	mncClient, err := mnc.Init(collectiveHandler,
+	// initiate mnc client
+	mncClient, err := mnc.Init(
+		collectiveHandler, // to use mnc, you will need to create a function that fulfill type mnc.Handler (see mnc.go)
 		mnc.WithBatchSize(BatchSize),
 		mnc.WithWaitDuration(100*time.Millisecond), // wait for 100ms for the batch size to be filled
 	)
@@ -44,13 +46,21 @@ func main() {
 	var wg sync.WaitGroup
 	var startTime time.Time = time.Now()
 
+	// trigger task concurrently. in real-life situation, this can be:
+	// - multiple MQ consumers working concurrently
+	// - multiple HTTP/RPC requests handled
 	for taskNumber := range TaskSize {
 		wg.Add(1)
 		go func(tn int) {
 			defer wg.Done()
+			// randomize product name
 			productIdx := rand.Intn(len(DummyProductNames))
 			productName := DummyProductNames[productIdx]
+
+			// get product number based on product name
 			productNumber := mncClient.Do(productName)
+
+			// print result
 			log.Printf("task: %d; product index: %d; product name: %s; product number: %d\n", tn, productIdx, productName, productNumber)
 		}(taskNumber)
 	}
@@ -73,7 +83,11 @@ var DummyProductNames = []string{
 	"BreezeComfort Office Chair", // 260
 }
 
-// collectiveHandler is responsible for
+// collectiveHandler is responsible for:
+// 1. pack inputs (slice of interface) into request payloads,
+// 2. call resource,
+// 3. unpack the result, and
+// 4. return the result back as slice of interface
 func collectiveHandler(inputs []interface{}) (outputs []interface{}) {
 	ctx := context.Background()
 	reqPayloads := make([]string, len(inputs))
